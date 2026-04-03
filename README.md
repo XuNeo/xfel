@@ -31,9 +31,12 @@ usage:
     xfel spinor read <address> <length> <file>          - Read spi nor flash to file
     xfel spinor write <address> <file>                  - Write file to spi nor flash
     xfel spinand                                        - Detect spi nand flash
+    xfel spinand badblock                               - Scan and list bad blocks
+    xfel spinand markbad <block>                        - Mark a block as bad (erase to undo)
     xfel spinand erase <address> <length>               - Erase spi nand flash
     xfel spinand read <address> <length> <file>         - Read spi nand flash to file
     xfel spinand write <address> <file>                 - Write file to spi nand flash
+    xfel spinand write -k <address> <file>              - Write file to spi nand flash (skip bad blocks)
     xfel spinand splwrite <split-size> <address> <file> - Write file to spi nand flash with split support
     xfel extra [...]                                    - The extra commands
 ```

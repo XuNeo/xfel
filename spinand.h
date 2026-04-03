@@ -8,9 +8,12 @@ extern "C" {
 #include <fel.h>
 
 int spinand_detect(struct xfel_ctx_t * ctx, char * name, uint64_t * capacity);
+int spinand_badblock_scan(struct xfel_ctx_t * ctx);
+int spinand_mark_bad(struct xfel_ctx_t * ctx, uint32_t block);
 int spinand_erase(struct xfel_ctx_t * ctx, uint64_t addr, uint64_t len);
 int spinand_read(struct xfel_ctx_t * ctx, uint64_t addr, void * buf, uint64_t len);
 int spinand_write(struct xfel_ctx_t * ctx, uint64_t addr, void * buf, uint64_t len);
+int spinand_write_skipbad(struct xfel_ctx_t * ctx, uint64_t addr, void * buf, uint64_t len);
 int spinand_splwrite(struct xfel_ctx_t * ctx, uint32_t splitsz, uint64_t addr, void * buf, uint64_t len);
 
 #ifdef __cplusplus

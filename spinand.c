@@ -45,6 +45,7 @@ static const struct spinand_info_t spinand_infos[] = {
 	{ "W25N01GV",        SPINAND_ID(0xef, 0xaa, 0x21), 2048,  64,  64, 1024, 1, 1 },
 	{ "W25M02GV",        SPINAND_ID(0xef, 0xab, 0x21), 2048,  64,  64, 1024, 1, 2 },
 	{ "W25N02KV",        SPINAND_ID(0xef, 0xaa, 0x22), 2048, 128,  64, 2048, 1, 1 },
+	{ "W25N02KW",        SPINAND_ID(0xef, 0xba, 0x22), 2048, 128,  64, 2048, 1, 1 },
 
 	/* Gigadevice */
 	{ "GD5F1GQ4UAWxx",   SPINAND_ID(0xc8, 0x10),       2048,  64,  64, 1024, 1, 1 },
@@ -291,14 +292,118 @@ static void spinand_helper_read(struct xfel_ctx_t * ctx, struct spinand_pdata_t 
 	}
 }
 
+static int spinand_helper_read_oob(struct xfel_ctx_t * ctx, struct spinand_pdata_t * pdat, uint32_t block, uint8_t * buf, uint32_t len)
+{
+	uint32_t pa, ca;
+	uint8_t tx[4];
+
+	pa = block * pdat->info.pages_per_block;
+	ca = pdat->info.page_size;
+	tx[0] = OPCODE_READ_PAGE_TO_CACHE;
+	tx[1] = (uint8_t)(pa >> 16);
+	tx[2] = (uint8_t)(pa >> 8);
+	tx[3] = (uint8_t)(pa >> 0);
+	fel_spi_xfer(ctx, pdat->swapbuf, pdat->swaplen, pdat->cmdlen, tx, 4, 0, 0);
+	spinand_wait_for_busy(ctx, pdat);
+	tx[0] = OPCODE_READ_PAGE_FROM_CACHE;
+	tx[1] = (uint8_t)(ca >> 8);
+	tx[2] = (uint8_t)(ca >> 0);
+	tx[3] = 0x0;
+	fel_spi_xfer(ctx, pdat->swapbuf, pdat->swaplen, pdat->cmdlen, tx, 4, buf, len);
+	spinand_wait_for_busy(ctx, pdat);
+	return 1;
+}
+
+static int spinand_block_is_bad(struct xfel_ctx_t * ctx, struct spinand_pdata_t * pdat, uint32_t block)
+{
+	uint8_t marker;
+
+	if(!spinand_helper_read_oob(ctx, pdat, block, &marker, 1))
+		return -1;
+	return (marker != 0xff) ? 1 : 0;
+}
+
+static int spinand_check_status(struct xfel_ctx_t * ctx, struct spinand_pdata_t * pdat)
+{
+	uint8_t status;
+
+	if(!spinand_get_feature(ctx, pdat, OPCODE_FEATURE_STATUS, &status))
+		return -1;
+	return status & 0x0c;
+}
+
+static int spinand_helper_write_oob(struct xfel_ctx_t * ctx, struct spinand_pdata_t * pdat, uint32_t block, uint8_t * buf, uint32_t len)
+{
+	uint32_t pa, ca;
+	uint8_t tx[4];
+	uint8_t * txbuf;
+
+	pa = block * pdat->info.pages_per_block;
+	ca = pdat->info.page_size;
+	txbuf = malloc(len + 3);
+	if(!txbuf)
+		return 0;
+	txbuf[0] = OPCODE_PROGRAM_LOAD;
+	txbuf[1] = (uint8_t)(ca >> 8);
+	txbuf[2] = (uint8_t)(ca >> 0);
+	memcpy(&txbuf[3], buf, len);
+	tx[0] = OPCODE_WRITE_ENABLE;
+	fel_spi_xfer(ctx, pdat->swapbuf, pdat->swaplen, pdat->cmdlen, tx, 1, 0, 0);
+	spinand_wait_for_busy(ctx, pdat);
+	fel_spi_xfer(ctx, pdat->swapbuf, pdat->swaplen, pdat->cmdlen, txbuf, len + 3, 0, 0);
+	tx[0] = OPCODE_PROGRAM_EXEC;
+	tx[1] = (uint8_t)(pa >> 16);
+	tx[2] = (uint8_t)(pa >> 8);
+	tx[3] = (uint8_t)(pa >> 0);
+	fel_spi_xfer(ctx, pdat->swapbuf, pdat->swaplen, pdat->cmdlen, tx, 4, 0, 0);
+	spinand_wait_for_busy(ctx, pdat);
+	free(txbuf);
+	if(spinand_check_status(ctx, pdat) != 0)
+		return 0;
+	return 1;
+}
+
+static int spinand_helper_erase_block(struct xfel_ctx_t * ctx, struct spinand_pdata_t * pdat, uint64_t addr)
+{
+	uint32_t pa;
+	uint32_t clen;
+	uint8_t cbuf[256];
+
+	pa = addr / pdat->info.page_size;
+	clen = 0;
+	cbuf[clen++] = SPI_CMD_SELECT;
+	cbuf[clen++] = SPI_CMD_FAST;
+	cbuf[clen++] = 1;
+	cbuf[clen++] = OPCODE_WRITE_ENABLE;
+	cbuf[clen++] = SPI_CMD_DESELECT;
+	cbuf[clen++] = SPI_CMD_SELECT;
+	cbuf[clen++] = SPI_CMD_SPINAND_WAIT;
+	cbuf[clen++] = SPI_CMD_DESELECT;
+	cbuf[clen++] = SPI_CMD_SELECT;
+	cbuf[clen++] = SPI_CMD_FAST;
+	cbuf[clen++] = 4;
+	cbuf[clen++] = OPCODE_BLOCK_ERASE;
+	cbuf[clen++] = (uint8_t)(pa >> 16);
+	cbuf[clen++] = (uint8_t)(pa >> 8);
+	cbuf[clen++] = (uint8_t)(pa >> 0);
+	cbuf[clen++] = SPI_CMD_DESELECT;
+	cbuf[clen++] = SPI_CMD_SELECT;
+	cbuf[clen++] = SPI_CMD_SPINAND_WAIT;
+	cbuf[clen++] = SPI_CMD_DESELECT;
+	cbuf[clen++] = SPI_CMD_END;
+	if(clen <= pdat->cmdlen)
+	{
+		fel_chip_spi_run(ctx, cbuf, clen);
+		return spinand_check_status(ctx, pdat);
+	}
+	return -1;
+}
+
 static void spinand_helper_erase(struct xfel_ctx_t * ctx, struct spinand_pdata_t * pdat, uint64_t addr, uint64_t count)
 {
 	uint64_t base;
 	int64_t cnt;
 	uint32_t esize, emask;
-	uint32_t clen;
-	uint32_t pa;
-	uint8_t cbuf[256];
 
 	esize = pdat->info.page_size * pdat->info.pages_per_block;
 	emask = esize - 1;
@@ -307,36 +412,13 @@ static void spinand_helper_erase(struct xfel_ctx_t * ctx, struct spinand_pdata_t
 	cnt = (cnt + ((cnt & emask) ? esize : 0)) & ~emask;
 	while(cnt > 0)
 	{
-		pa = base / pdat->info.page_size;
-		clen = 0;
-		cbuf[clen++] = SPI_CMD_SELECT;
-		cbuf[clen++] = SPI_CMD_FAST;
-		cbuf[clen++] = 1;
-		cbuf[clen++] = OPCODE_WRITE_ENABLE;
-		cbuf[clen++] = SPI_CMD_DESELECT;
-		cbuf[clen++] = SPI_CMD_SELECT;
-		cbuf[clen++] = SPI_CMD_SPINAND_WAIT;
-		cbuf[clen++] = SPI_CMD_DESELECT;
-		cbuf[clen++] = SPI_CMD_SELECT;
-		cbuf[clen++] = SPI_CMD_FAST;
-		cbuf[clen++] = 4;
-		cbuf[clen++] = OPCODE_BLOCK_ERASE;
-		cbuf[clen++] = (uint8_t)(pa >> 16);
-		cbuf[clen++] = (uint8_t)(pa >> 8);
-		cbuf[clen++] = (uint8_t)(pa >> 0);
-		cbuf[clen++] = SPI_CMD_DESELECT;
-		cbuf[clen++] = SPI_CMD_SELECT;
-		cbuf[clen++] = SPI_CMD_SPINAND_WAIT;
-		cbuf[clen++] = SPI_CMD_DESELECT;
-		cbuf[clen++] = SPI_CMD_END;
-		if(clen <= pdat->cmdlen)
-			fel_chip_spi_run(ctx, cbuf, clen);
+		spinand_helper_erase_block(ctx, pdat, base);
 		base += esize;
 		cnt -= esize;
 	}
 }
 
-static void spinand_helper_write(struct xfel_ctx_t * ctx, struct spinand_pdata_t * pdat, uint32_t addr, uint8_t * buf, uint32_t count)
+static int spinand_helper_write(struct xfel_ctx_t * ctx, struct spinand_pdata_t * pdat, uint32_t addr, uint8_t * buf, uint32_t count)
 {
 	uint8_t * cbuf;
 	int32_t clen;
@@ -344,6 +426,7 @@ static void spinand_helper_write(struct xfel_ctx_t * ctx, struct spinand_pdata_t
 	int32_t txlen;
 	int32_t granularity, n;
 	uint32_t pa, ca;
+	int ret = -1;
 
 	cbuf = malloc(pdat->cmdlen);
 	txbuf = malloc(pdat->swaplen);
@@ -408,12 +491,19 @@ static void spinand_helper_write(struct xfel_ctx_t * ctx, struct spinand_pdata_t
 			fel_write(ctx, pdat->swapbuf, txbuf, txlen);
 			if(clen <= pdat->cmdlen)
 				fel_chip_spi_run(ctx, cbuf, clen);
+			ret = spinand_check_status(ctx, pdat);
+			if(ret != 0)
+			{
+				printf("WARNING: Program failure detected (status=0x%02x)\r\n", ret);
+				break;
+			}
 		}
 	}
 	if(cbuf)
 		free(cbuf);
 	if(txbuf)
 		free(txbuf);
+	return ret;
 }
 
 int spinand_detect(struct xfel_ctx_t * ctx, char * name, uint64_t * capacity)
@@ -431,13 +521,78 @@ int spinand_detect(struct xfel_ctx_t * ctx, char * name, uint64_t * capacity)
 	return 0;
 }
 
+int spinand_badblock_scan(struct xfel_ctx_t * ctx)
+{
+	struct spinand_pdata_t pdat;
+	uint32_t total_blocks;
+	uint32_t bad_count = 0;
+	uint32_t i;
+
+	if(spinand_helper_init(ctx, &pdat))
+	{
+		total_blocks = pdat.info.blocks_per_die * pdat.info.ndies;
+		printf("Scanning %u blocks for bad blocks ...\r\n", total_blocks);
+		for(i = 0; i < total_blocks; i++)
+		{
+			if(spinand_block_is_bad(ctx, &pdat, i) > 0)
+			{
+				uint64_t addr = (uint64_t)i * pdat.info.page_size * pdat.info.pages_per_block;
+				printf("  Bad block #%u at 0x%08llx\r\n", i, (unsigned long long)addr);
+				bad_count++;
+			}
+		}
+		printf("Total: %u bad block(s) found out of %u blocks\r\n", bad_count, total_blocks);
+		return 1;
+	}
+	return 0;
+}
+
+int spinand_mark_bad(struct xfel_ctx_t * ctx, uint32_t block)
+{
+	struct spinand_pdata_t pdat;
+	uint32_t total_blocks;
+	uint8_t marker;
+
+	if(spinand_helper_init(ctx, &pdat))
+	{
+		total_blocks = pdat.info.blocks_per_die * pdat.info.ndies;
+		if(block >= total_blocks)
+		{
+			printf("Block #%u out of range (total %u blocks)\r\n", block, total_blocks);
+			return 0;
+		}
+		if(spinand_block_is_bad(ctx, &pdat, block) > 0)
+		{
+			printf("Block #%u is already marked bad\r\n", block);
+			return 1;
+		}
+		marker = 0x00;
+		if(!spinand_helper_write_oob(ctx, &pdat, block, &marker, 1))
+		{
+			printf("Failed to write bad block marker\r\n");
+			return 0;
+		}
+		if(spinand_block_is_bad(ctx, &pdat, block) > 0)
+		{
+			uint64_t addr = (uint64_t)block * pdat.info.page_size * pdat.info.pages_per_block;
+			printf("Marked block #%u at 0x%08llx as bad (erase to undo)\r\n", block, (unsigned long long)addr);
+			return 1;
+		}
+		printf("Failed to verify bad block marker\r\n");
+		return 0;
+	}
+	return 0;
+}
+
 int spinand_erase(struct xfel_ctx_t * ctx, uint64_t addr, uint64_t len)
 {
 	struct spinand_pdata_t pdat;
 	struct progress_t p;
-	uint64_t base, n;
+	uint64_t base;
 	int64_t cnt;
 	uint32_t esize, emask;
+	uint32_t block;
+	int ret;
 
 	if(spinand_helper_init(ctx, &pdat))
 	{
@@ -449,11 +604,15 @@ int spinand_erase(struct xfel_ctx_t * ctx, uint64_t addr, uint64_t len)
 		progress_start(&p, cnt);
 		while(cnt > 0)
 		{
-			n = cnt > esize ? esize : cnt;
-			spinand_helper_erase(ctx, &pdat, base, n);
-			base += n;
-			cnt -= n;
-			progress_update(&p, n);
+			block = base / esize;
+			if(spinand_block_is_bad(ctx, &pdat, block) > 0)
+				printf("WARNING: Erasing bad block #%u at 0x%08llx\r\n", block, (unsigned long long)base);
+			ret = spinand_helper_erase_block(ctx, &pdat, base);
+			if(ret != 0)
+				printf("WARNING: Erase failed at block #%u (status=0x%02x)\r\n", block, ret);
+			base += esize;
+			cnt -= esize;
+			progress_update(&p, esize);
 		}
 		progress_stop(&p);
 		return 1;
@@ -519,6 +678,70 @@ int spinand_write(struct xfel_ctx_t * ctx, uint64_t addr, void * buf, uint64_t l
 			base += n;
 			cnt -= n;
 			buf += n;
+			progress_update(&p, n);
+		}
+		progress_stop(&p);
+		return 1;
+	}
+	return 0;
+}
+
+int spinand_write_skipbad(struct xfel_ctx_t * ctx, uint64_t addr, void * buf, uint64_t len)
+{
+	struct spinand_pdata_t pdat;
+	struct progress_t p;
+	uint32_t esize, total_blocks, block;
+	uint64_t src_offset, cur_addr, n;
+	int ret;
+
+	if(spinand_helper_init(ctx, &pdat))
+	{
+		esize = pdat.info.page_size * pdat.info.pages_per_block;
+		total_blocks = pdat.info.blocks_per_die * pdat.info.ndies;
+		if(addr & (esize - 1))
+		{
+			printf("Address 0x%llx is not block-aligned (block size=0x%x)\r\n", (unsigned long long)addr, esize);
+			return 0;
+		}
+		progress_start(&p, len);
+		src_offset = 0;
+		cur_addr = addr;
+		while(src_offset < len)
+		{
+			block = cur_addr / esize;
+			if(block >= total_blocks)
+			{
+				printf("ERROR: Ran out of flash space at block #%u\r\n", block);
+				progress_stop(&p);
+				return 0;
+			}
+			if(spinand_block_is_bad(ctx, &pdat, block) > 0)
+			{
+				printf("Skipping bad block #%u at 0x%08llx\r\n", block, (unsigned long long)cur_addr);
+				cur_addr += esize;
+				continue;
+			}
+			ret = spinand_helper_erase_block(ctx, &pdat, cur_addr);
+			if(ret != 0)
+			{
+				uint8_t marker = 0x00;
+				spinand_helper_write_oob(ctx, &pdat, block, &marker, 1);
+				printf("Erase failed at block #%u, marked bad and skipping\r\n", block);
+				cur_addr += esize;
+				continue;
+			}
+			n = (len - src_offset) > esize ? esize : (len - src_offset);
+			ret = spinand_helper_write(ctx, &pdat, cur_addr, (uint8_t *)buf + src_offset, n);
+			if(ret != 0)
+			{
+				uint8_t marker = 0x00;
+				spinand_helper_write_oob(ctx, &pdat, block, &marker, 1);
+				printf("Write failed at block #%u, marked bad and skipping\r\n", block);
+				cur_addr += esize;
+				continue;
+			}
+			src_offset += n;
+			cur_addr += esize;
 			progress_update(&p, n);
 		}
 		progress_stop(&p);
@@ -612,6 +835,12 @@ int spinand_splwrite(struct xfel_ctx_t * ctx, uint32_t splitsz, uint64_t addr, v
 				return 0;
 		}
 		uint8_t * pnbuf = nbuf;
+		uint32_t spl_blocks = (nlen + esize - 1) / esize;
+		for(uint32_t b = 0; b < spl_blocks; b++)
+		{
+			if(spinand_block_is_bad(ctx, &pdat, b) > 0)
+				printf("WARNING: Block #%u is bad, boot0 copy at this block may be invalid\r\n", b);
+		}
 		base = 0 & ~emask;
 		cnt = (0 & emask) + nlen;
 		cnt = (cnt + ((cnt & emask) ? esize : 0)) & ~emask;

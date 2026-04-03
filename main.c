@@ -27,9 +27,12 @@ static void usage(void)
 	printf("    xfel spinor read <address> <length> <file>          - Read spi nor flash to file\r\n");
 	printf("    xfel spinor write <address> <file>                  - Write file to spi nor flash\r\n");
 	printf("    xfel spinand                                        - Detect spi nand flash\r\n");
+	printf("    xfel spinand badblock                               - Scan and list bad blocks\r\n");
+	printf("    xfel spinand markbad <block>                        - Mark a block as bad (erase to undo)\r\n");
 	printf("    xfel spinand erase <address> <length>               - Erase spi nand flash\r\n");
 	printf("    xfel spinand read <address> <length> <file>         - Read spi nand flash to file\r\n");
 	printf("    xfel spinand write <address> <file>                 - Write file to spi nand flash\r\n");
+	printf("    xfel spinand write -k <address> <file>              - Write file to spi nand flash (skip bad blocks)\r\n");
 	printf("    xfel spinand splwrite <split-size> <address> <file> - Write file to spi nand flash with split support\r\n");
 	printf("    xfel extra [...]                                    - The extra commands\r\n");
 }
@@ -373,7 +376,18 @@ int main(int argc, char * argv[])
 		}
 		else
 		{
-			if(!strcmp(argv[0], "erase") && (argc == 3))
+			if(!strcmp(argv[0], "badblock") && (argc == 1))
+			{
+				if(!spinand_badblock_scan(&ctx))
+					printf("Can't detect any spi nand flash\r\n");
+			}
+			else if(!strcmp(argv[0], "markbad") && (argc == 2))
+			{
+				uint32_t block = strtoul(argv[1], NULL, 0);
+				if(!spinand_mark_bad(&ctx, block))
+					printf("Can't mark bad block\r\n");
+			}
+			else if(!strcmp(argv[0], "erase") && (argc == 3))
 			{
 				argc -= 1;
 				argv += 1;
@@ -408,6 +422,20 @@ int main(int argc, char * argv[])
 				if(buf)
 				{
 					if(!spinand_write(&ctx, addr, buf, len))
+						printf("Can't write spi nand flash\r\n");
+					free(buf);
+				}
+			}
+			else if(!strcmp(argv[0], "write") && (argc == 4) && !strcmp(argv[1], "-k"))
+			{
+				argc -= 2;
+				argv += 2;
+				uint64_t addr = strtoull(argv[0], NULL, 0);
+				uint64_t len;
+				void * buf = file_load(argv[1], &len);
+				if(buf)
+				{
+					if(!spinand_write_skipbad(&ctx, addr, buf, len))
 						printf("Can't write spi nand flash\r\n");
 					free(buf);
 				}
