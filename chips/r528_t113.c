@@ -4220,6 +4220,10 @@ static int chip_ddr(struct xfel_ctx_t * ctx, const char * type)
 			fel_write(ctx, 0x00028000, (void *)&r528_ddr_payload[0], sizeof(r528_ddr_payload));
 			fel_write(ctx, 0x00028038, (void *)&ddr3, sizeof(ddr3));
 			fel_exec(ctx, 0x00028000);
+			/* fel_exec returns on BROM command ack, not DDR payload completion.
+			 * Measured: payload needs ~100ms for DRAM controller + PHY training.
+			 * Without this settle, next USB bulk races → "usb bulk send error". */
+			usleep(200000);
 			return 1;
 		}
 		else if(strcmp(type, "t113-s3") == 0)
@@ -4253,6 +4257,10 @@ static int chip_ddr(struct xfel_ctx_t * ctx, const char * type)
 			fel_write(ctx, 0x00028000, (void *)&t113_ddr_payload[0], sizeof(t113_ddr_payload));
 			fel_write(ctx, 0x00028038, (void *)&ddr3, sizeof(ddr3));
 			fel_exec(ctx, 0x00028000);
+			/* fel_exec returns on BROM command ack, not DDR payload completion.
+			 * Measured: payload needs ~100ms for DRAM controller + PHY training.
+			 * Without this settle, next USB bulk races → "usb bulk send error". */
+			usleep(200000);
 			return 1;
 		}
 		else if(strcmp(type, "t113-s4") == 0)
@@ -4286,6 +4294,10 @@ static int chip_ddr(struct xfel_ctx_t * ctx, const char * type)
 			fel_write(ctx, 0x00028000, (void *)&t113_ddr_payload[0], sizeof(t113_ddr_payload));
 			fel_write(ctx, 0x00028038, (void *)&ddr3, sizeof(ddr3));
 			fel_exec(ctx, 0x00028000);
+			/* fel_exec returns on BROM command ack, not DDR payload completion.
+			 * Measured: payload needs ~100ms for DRAM controller + PHY training.
+			 * Without this settle, next USB bulk races → "usb bulk send error". */
+			usleep(200000);
 			return 1;
 		}
 	}
