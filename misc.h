@@ -10,6 +10,7 @@ extern "C" {
 uint64_t file_save(const char * filename, void * buf, uint64_t len);
 void * file_load(const char * filename, uint64_t * len);
 unsigned char hex_string(const char * s, int o);
+uint64_t strtosize(const char * s);
 void hexdump(uint32_t addr, void * buf, size_t len);
 
 #ifdef __cplusplus

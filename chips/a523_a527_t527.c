@@ -2906,20 +2906,20 @@ static int chip_extra(struct xfel_ctx_t * ctx, int argc, char * argv[])
 				}
 				else if(!strcmp(argv[0], "read32") && (argc == 2))
 				{
-					uint32_t offset = strtoul(argv[1], NULL, 0);
+					uint32_t offset = strtosize(argv[1]);
 					printf("0x%08x\r\n", efuse_read(ctx, offset));
 					return 1;
 				}
 				else if(!strcmp(argv[0], "write32") && (argc == 3))
 				{
-					uint32_t offset = strtoul(argv[1], NULL, 0);
+					uint32_t offset = strtosize(argv[1]);
 					size_t value = strtoul(argv[2], NULL, 0);
 					efuse_write(ctx, offset, value);
 					return 1;
 				}
 				else if(!strcmp(argv[0], "write") && (argc == 3))
 				{
-					uint32_t offset = strtoul(argv[1], NULL, 0);
+					uint32_t offset = strtosize(argv[1]);
 					uint64_t len;
 					void * buf = file_load(argv[2], &len);
 					if(buf && (len > 0))
@@ -2966,7 +2966,7 @@ static int chip_extra(struct xfel_ctx_t * ctx, int argc, char * argv[])
 			{
 				if(!strcmp(argv[0], "arm64") && (argc == 2))
 				{
-					uint32_t addr = strtoul(argv[1], NULL, 0);
+					uint32_t addr = strtosize(argv[1]);
 					payload_jmp_to_arm64(ctx, addr);
 					return 1;
 				}

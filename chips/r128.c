@@ -6006,7 +6006,7 @@ static int chip_extra(struct xfel_ctx_t * ctx, int argc, char * argv[])
 			{
 				if(!strcmp(argv[0], "riscv") && (argc == 2))
 				{
-					uint64_t addr = strtoull(argv[1], NULL, 0);
+					uint64_t addr = strtosize(argv[1]);
 					uint32_t val;
 
 					/* Set cpu voltage to 1100mV */
@@ -6081,7 +6081,7 @@ static int chip_extra(struct xfel_ctx_t * ctx, int argc, char * argv[])
 				}
 				else if(!strcmp(argv[0], "dsp") && (argc == 2))
 				{
-					uint64_t addr = strtoull(argv[1], NULL, 0);
+					uint64_t addr = strtosize(argv[1]);
 					uint32_t val;
 
 					/* Set cpu voltage to 1100mV */

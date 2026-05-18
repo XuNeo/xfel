@@ -8,6 +8,7 @@
 static void usage(void)
 {
 	printf("xfel(v1.3.5) - https://github.com/xboot/xfel\r\n");
+	printf("All <address>, <length>, <size> arguments accept dd-style suffixes (c, w, b, kB, K, MB, M, GB, G, TB, T, PB, P, EB, E).\r\n");
 	printf("usage:\r\n");
 	printf("    xfel version                                        - Show chip version\r\n");
 	printf("    xfel hexdump <address> <length>                     - Dumps memory region in hex\r\n");
@@ -93,8 +94,8 @@ int main(int argc, char * argv[])
 		argv += 2;
 		if(argc == 2)
 		{
-			uint32_t addr = strtoul(argv[0], NULL, 0);
-			size_t len = strtoul(argv[1], NULL, 0);
+			uint32_t addr = strtosize(argv[0]);
+			size_t len = strtosize(argv[1]);
 			char * buf = malloc(len);
 			if(buf)
 			{
@@ -112,8 +113,8 @@ int main(int argc, char * argv[])
 		argv += 2;
 		if(argc == 2)
 		{
-			uint32_t addr = strtoul(argv[0], NULL, 0);
-			size_t len = strtoul(argv[1], NULL, 0);
+			uint32_t addr = strtosize(argv[0]);
+			size_t len = strtosize(argv[1]);
 			char * buf = malloc(len);
 			if(buf)
 			{
@@ -131,7 +132,7 @@ int main(int argc, char * argv[])
 		argv += 2;
 		if(argc == 1)
 		{
-			uint32_t addr = strtoul(argv[0], NULL, 0);
+			uint32_t addr = strtosize(argv[0]);
 			printf("0x%08x\r\n", fel_read32(&ctx, addr));
 		}
 		else
@@ -143,7 +144,7 @@ int main(int argc, char * argv[])
 		argv += 2;
 		if(argc == 2)
 		{
-			uint32_t addr = strtoul(argv[0], NULL, 0);
+			uint32_t addr = strtosize(argv[0]);
 			uint32_t val = strtoul(argv[1], NULL, 0);
 			fel_write32(&ctx, addr, val);
 		}
@@ -156,8 +157,8 @@ int main(int argc, char * argv[])
 		argv += 2;
 		if(argc == 3)
 		{
-			uint32_t addr = strtoul(argv[0], NULL, 0);
-			size_t len = strtoul(argv[1], NULL, 0);
+			uint32_t addr = strtosize(argv[0]);
+			size_t len = strtosize(argv[1]);
 			char * buf = malloc(len);
 			if(buf)
 			{
@@ -175,7 +176,7 @@ int main(int argc, char * argv[])
 		argv += 2;
 		if(argc == 2)
 		{
-			uint32_t addr = strtoul(argv[0], NULL, 0);
+			uint32_t addr = strtosize(argv[0]);
 			uint64_t len;
 			void * buf = file_load(argv[1], &len);
 			if(buf)
@@ -193,7 +194,7 @@ int main(int argc, char * argv[])
 		argv += 2;
 		if(argc == 1)
 		{
-			uint32_t addr = strtoul(argv[0], NULL, 0);
+			uint32_t addr = strtosize(argv[0]);
 			fel_exec(&ctx, addr);
 		}
 		else
@@ -314,8 +315,8 @@ int main(int argc, char * argv[])
 			{
 				argc -= 1;
 				argv += 1;
-				uint64_t addr = strtoull(argv[0], NULL, 0);
-				uint64_t len = strtoull(argv[1], NULL, 0);
+				uint64_t addr = strtosize(argv[0]);
+				uint64_t len = strtosize(argv[1]);
 				if(!spinor_erase(&ctx, addr, len))
 					printf("Can't erase spi nor flash\r\n");
 			}
@@ -323,8 +324,8 @@ int main(int argc, char * argv[])
 			{
 				argc -= 1;
 				argv += 1;
-				uint64_t addr = strtoull(argv[0], NULL, 0);
-				uint64_t len = strtoull(argv[1], NULL, 0);
+				uint64_t addr = strtosize(argv[0]);
+				uint64_t len = strtosize(argv[1]);
 				char * buf = malloc(len);
 				if(buf)
 				{
@@ -339,7 +340,7 @@ int main(int argc, char * argv[])
 			{
 				argc -= 1;
 				argv += 1;
-				uint64_t addr = strtoull(argv[0], NULL, 0);
+				uint64_t addr = strtosize(argv[0]);
 				uint64_t len;
 				void * buf = file_load(argv[1], &len);
 				if(buf)
@@ -376,7 +377,7 @@ int main(int argc, char * argv[])
 			}
 			else if(!strcmp(argv[0], "markbad") && (argc == 2))
 			{
-				uint32_t block = strtoul(argv[1], NULL, 0);
+				uint32_t block = strtosize(argv[1]);
 				if(!spinand_mark_bad(&ctx, block))
 					printf("Can't mark bad block\r\n");
 			}
@@ -384,8 +385,8 @@ int main(int argc, char * argv[])
 			{
 				argc -= 1;
 				argv += 1;
-				uint64_t addr = strtoull(argv[0], NULL, 0);
-				uint64_t len = strtoull(argv[1], NULL, 0);
+				uint64_t addr = strtosize(argv[0]);
+				uint64_t len = strtosize(argv[1]);
 				if(!spinand_erase(&ctx, addr, len))
 					printf("Can't erase spi nand flash\r\n");
 			}
@@ -393,8 +394,8 @@ int main(int argc, char * argv[])
 			{
 				argc -= 1;
 				argv += 1;
-				uint64_t addr = strtoull(argv[0], NULL, 0);
-				uint64_t len = strtoull(argv[1], NULL, 0);
+				uint64_t addr = strtosize(argv[0]);
+				uint64_t len = strtosize(argv[1]);
 				char * buf = malloc(len);
 				if(buf)
 				{
@@ -409,7 +410,7 @@ int main(int argc, char * argv[])
 			{
 				argc -= 1;
 				argv += 1;
-				uint64_t addr = strtoull(argv[0], NULL, 0);
+				uint64_t addr = strtosize(argv[0]);
 				uint64_t len;
 				void * buf = file_load(argv[1], &len);
 				if(buf)
@@ -423,7 +424,7 @@ int main(int argc, char * argv[])
 			{
 				argc -= 2;
 				argv += 2;
-				uint64_t addr = strtoull(argv[0], NULL, 0);
+				uint64_t addr = strtosize(argv[0]);
 				uint64_t len;
 				void * buf = file_load(argv[1], &len);
 				if(buf)
@@ -437,8 +438,8 @@ int main(int argc, char * argv[])
 			{
 				argc -= 1;
 				argv += 1;
-				uint32_t splitsz = strtoul(argv[0], NULL, 0);
-				uint64_t addr = strtoull(argv[1], NULL, 0);
+				uint32_t splitsz = strtosize(argv[0]);
+				uint64_t addr = strtosize(argv[1]);
 				uint64_t len;
 				void * buf = file_load(argv[2], &len);
 				if(buf)

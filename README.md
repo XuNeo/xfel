@@ -11,6 +11,10 @@ Tiny FEL tools for allwinner SOC.
 
 ## Usage
 
+All `<address>`, `<length>`, `<size>` arguments accept dd-style suffixes
+(`c`, `w`, `b`, `kB`, `K`, `MB`, `M`, `GB`, `G`, `TB`, `T`, `PB`, `P`, `EB`, `E`).
+Examples: `1K` = 1024, `4M` = 4194304, `1MB` = 1000000, `0x100K` = 262144.
+
 ```shell
 usage:
     xfel version                                        - Show chip version
