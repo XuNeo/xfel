@@ -11,8 +11,19 @@ Tiny FEL tools for allwinner SOC.
 
 ## Usage
 
-All `<address>`, `<length>`, `<size>` arguments accept dd-style suffixes
-(`c`, `w`, `b`, `kB`, `K`, `MB`, `M`, `GB`, `G`, `TB`, `T`, `PB`, `P`, `EB`, `E`).
+Numeric arguments accept `dd(1)`-style suffixes (**case-sensitive**):
+
+| Suffix      | Value     | Notes                  |
+|-------------|-----------|------------------------|
+| `c`         | 1         | char                   |
+| `w`         | 2         | word                   |
+| `b`         | 512       | block                  |
+| `K M G T P E`   | `1024^n` | binary (KiB / MiB ...)   |
+| `kB MB GB TB PB EB` | `1000^n` | decimal (kB / MB ...) |
+
+Watch out: `K` = 1024 but `kB` = 1000. `KB`, `Kb`, lowercase `k` / `m` / `g` are
+**not** accepted — type the exact case shown above.
+
 Examples: `1K` = 1024, `4M` = 4194304, `1MB` = 1000000, `0x100K` = 262144.
 
 ```shell

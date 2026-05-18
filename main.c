@@ -8,7 +8,11 @@
 static void usage(void)
 {
 	printf("xfel(v1.3.5) - https://github.com/xboot/xfel\r\n");
-	printf("All <address>, <length>, <size> arguments accept dd-style suffixes (c, w, b, kB, K, MB, M, GB, G, TB, T, PB, P, EB, E).\r\n");
+	printf("Numeric arguments accept dd(1) suffixes (CASE-SENSITIVE):\r\n");
+	printf("    c=1, w=2, b=512\r\n");
+	printf("    Binary  (x*1024^n):  K   M   G   T   P   E\r\n");
+	printf("    Decimal (x*1000^n):  kB  MB  GB  TB  PB  EB\r\n");
+	printf("    Note: 'K' = 1024 but 'kB' = 1000; 'KB', 'Kb', 'k', 'm' are NOT accepted.\r\n");
 	printf("usage:\r\n");
 	printf("    xfel version                                        - Show chip version\r\n");
 	printf("    xfel hexdump <address> <length>                     - Dumps memory region in hex\r\n");
