@@ -91,6 +91,13 @@ uint64_t strtosize(const char * s)
 
 	if(!s || !*s)
 		goto err;
+	{
+		const char * p = s;
+		while(isspace((unsigned char)*p))
+			p++;
+		if((*p == '-') || (*p == '+'))
+			goto err;
+	}
 	errno = 0;
 	n = strtoull(s, &end, 0);
 	if(errno || (end == s))
