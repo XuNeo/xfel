@@ -52,7 +52,7 @@ usage:
     xfel spinand read <address> <length> <file>         - Read spi nand flash to file
     xfel spinand write <address> <file>                 - Write file to spi nand flash
     xfel spinand write -k <address> <file>              - Write file to spi nand flash (skip bad blocks)
-    xfel spinand splwrite <split-size> <address> <file> - Write file to spi nand flash with split support
+    xfel spinand splwrite <split-size> <end-exclusive> <file> - Write SPL copies below the end address
     xfel extra [...]                                    - The extra commands
 ```
 

@@ -788,57 +788,26 @@ int spinand_splwrite(struct xfel_ctx_t * ctx, uint32_t splitsz, uint64_t addr, v
 			printf("The spl size is too large, please check!\r\n");
 			return 0;
 		}
-		uint32_t tsplsz = (splsz * pdat.info.page_size / splitsz + esize) & ~emask;
-		if(addr >= tsplsz)
+		uint64_t tsplsz = ((uint64_t)splsz * pdat.info.page_size / splitsz + esize) & ~(uint64_t)emask;
+		/* Only whole SPL slots strictly below the exclusive end address. */
+		nlen = (addr / tsplsz) * tsplsz;
+		if(!nlen || nlen > SIZE_MAX || addr > (uint64_t)esize * pdat.info.blocks_per_die * pdat.info.ndies)
 		{
-			int copies = 0;
-			nlen = 0;
-			while(nlen < addr)
-			{
-				nlen += tsplsz;
-				copies++;
-			}
-			nlen += len;
-			nbuf = malloc(nlen);
-			if(nbuf)
-			{
-				uint8_t * pb = buf;
-				uint8_t * pnb = nbuf;
-				memset(pnb, 0xff, nlen);
-				for(int i = 0; i < splsz; i += splitsz)
-				{
-					memcpy(pnb, pb, splitsz);
-					pb += splitsz;
-					pnb += pdat.info.page_size;
-				}
-				for(int i = 1; i < copies; i++)
-				{
-					memcpy(nbuf + tsplsz * i, nbuf, tsplsz);
-				}
-				memcpy(nbuf + (nlen - len), buf, len);
-			}
-			else
-				return 0;
+			printf("Invalid SPL end address 0x%llx\r\n", (unsigned long long)addr);
+			return 0;
 		}
-		else
+		nbuf = malloc(nlen);
+		if(!nbuf)
+			return 0;
+		uint8_t * pnb = nbuf;
+		memset(nbuf, 0xff, nlen);
+		for(uint64_t i = 0; i < splsz; i += splitsz)
 		{
-			nlen = tsplsz;
-			nbuf = malloc(nlen);
-			if(nbuf)
-			{
-				uint8_t * pb = buf;
-				uint8_t * pnb = nbuf;
-				memset(pnb, 0xff, nlen);
-				for(int i = 0; i < splsz; i += splitsz)
-				{
-					memcpy(pnb, pb, splitsz);
-					pb += splitsz;
-					pnb += pdat.info.page_size;
-				}
-			}
-			else
-				return 0;
+			memcpy(pnb, pbuf + i, splsz - i < splitsz ? splsz - i : splitsz);
+			pnb += pdat.info.page_size;
 		}
+		for(base = tsplsz; base < nlen; base += tsplsz)
+			memcpy(nbuf + base, nbuf, tsplsz);
 		uint8_t * pnbuf = nbuf;
 		uint32_t spl_blocks = (nlen + esize - 1) / esize;
 		for(uint32_t b = 0; b < spl_blocks; b++)

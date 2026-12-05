@@ -38,7 +38,7 @@ static void usage(void)
 	printf("    xfel spinand read <address> <length> <file>         - Read spi nand flash to file\r\n");
 	printf("    xfel spinand write <address> <file>                 - Write file to spi nand flash\r\n");
 	printf("    xfel spinand write -k <address> <file>              - Write file to spi nand flash (skip bad blocks)\r\n");
-	printf("    xfel spinand splwrite <split-size> <address> <file> - Write file to spi nand flash with split support\r\n");
+	printf("    xfel spinand splwrite <split-size> <end-exclusive> <file> - Write SPL copies below the end address\r\n");
 	printf("    xfel extra [...]                                    - The extra commands\r\n");
 }
 

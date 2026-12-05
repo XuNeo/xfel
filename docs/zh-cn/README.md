@@ -35,7 +35,7 @@ usage:
     xfel spinand erase <address> <length>               - 擦除 spi nand flash
     xfel spinand read <address> <length> <file>         - 读取 spi nand flash 到文件
     xfel spinand write <address> <file>                 - 将文件写入 spi nand flash
-    xfel spinand splwrite <split-size> <address> <file> - 使用拆分支持将文件写入 spi nand flash
+    xfel spinand splwrite <split-size> <end-exclusive> <file> - 在截止地址之前写入 SPL 副本
     xfel extra [...]                                    - 扩展命令
 ```
 
